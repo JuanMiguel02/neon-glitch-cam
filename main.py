@@ -1,6 +1,10 @@
 import cv2
 import mediapipe as mp
 import time
+import numpy as np
+
+def get_polygons_eye(face, index, width, heigth):
+  return np.array([(int(face[idx].x * width), int(face[idx].y * heigth)) for idx in index], dtype=np.int32)
 
 BaseOptions = mp.tasks.BaseOptions
 FaceLandMarker = mp.tasks.vision.FaceLandmarker
@@ -26,6 +30,11 @@ with FaceLandMarker.create_from_options(options) as landmarker:
     #Read and display each frame of the video
     while True: 
         ret, frame = cap.read()
+        original_frame = frame.copy()
+
+        #index of the eyes
+        left_eye = [33, 246, 161, 160, 159, 157, 173, 133, 155, 154, 154, 145, 144, 163, 7]
+        right_eye = [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382]
 
         if not ret: 
             print("End of video or error occurred.")
@@ -44,14 +53,31 @@ with FaceLandMarker.create_from_options(options) as landmarker:
 
 
         if result.face_landmarks: #verify faces
-            for face in result.face_landmarks: #iterate faces 
-                for point in face: #iterate every point (478) of a face
-                    cx = int(point.x * width) #coordenate x
-                    cy = int(point.y * heigth) #coordenate y 
-                    cv2.circle(frame, (cx, cy), 1, (0, 255, 0), -1)
+            for face in result.face_landmarks: #iterate faces
+              #coordentaes of the rectangle
+              x_min = int(face[127].x * width + 20) #other point: 234
+              x_max = int(face[356].x * width + 20) #other point: 456
+              y_min = int(face[10].y * heigth)
+              y_max = int(face[2].y * heigth)
+
+              #create de rectangle
+              cv2.rectangle(frame, (x_min, y_min), (x_max, y_max), (0,0,0), -1)
+
+              #mask for the eyes
+              eyes_mask = np.zeros((heigth, width), dtype=np.uint8) #returns a new matrix with one channel
+              #get the points (x, y) of the left eye
+              left_points = get_polygons_eye(face, left_eye, width, heigth)
+              #get the points (x, y) of the right eye
+              right_points = get_polygons_eye(face, right_eye, width, heigth)
+
+              #fill the eyes with blank
+              cv2.fillPoly(eyes_mask, [left_points], 255)
+              cv2.fillPoly(eyes_mask, [right_points], 255)
+             #Transplant the BGR pixels from the original backing to the censored frame
+              frame[eyes_mask == 255] = original_frame[eyes_mask == 255]
 
         #display the frame
-        cv2.imshow("Video frame", cv2.flip(frame, 1))
+        cv2.imshow("D's mask", cv2.flip(frame, 1))
 
         #wait for 1ms for key press to continue or exit if 'q' is pressed
         if cv2.waitKey(1) &0xFF == ord('q'):
@@ -60,3 +86,5 @@ with FaceLandMarker.create_from_options(options) as landmarker:
     #Release the video capture object and close any OpenCV windows
     cap.release()
     cv2.destroyAllWindows()
+
+
