@@ -2,9 +2,34 @@ import cv2
 import mediapipe as mp
 import time
 import numpy as np
+import random
 
 def get_polygons_eye(face, index, width, heigth):
   return np.array([(int(face[idx].x * width), int(face[idx].y * heigth)) for idx in index], dtype=np.int32)
+
+def draw_glitch_mask(frame, x_min, y_min, x_max, y_max, block_size, frame_count):
+   cv2.rectangle(frame, (x_min, y_min), (x_max, y_max), (0, 0, 0), -1)
+
+   random.seed(frame_count // 5)
+ 
+   for x in range(x_min, x_max, block_size):
+     x_fin = min(x + block_size, x_max)
+
+     if random.random() < 0.45:
+        cv2.rectangle(frame, (x, y_min - block_size), (x_fin, y_min), (0, 0, 0), -1)
+
+     if random.random() < 0.45: 
+        cv2.rectangle(frame, (x, y_max), (x_fin, y_max +  block_size), (0, 0, 0), -1)
+
+   for y in range(y_min, y_max, block_size):
+     y_fin = min(y + block_size, y_max)
+       
+     if random.random() < 0.45:
+        cv2.rectangle(frame, (x_min - block_size, y), (x_min, y_fin), (0, 0, 0), -1)
+       
+     if random.random() < 0.45: 
+        cv2.rectangle(frame, (x_max, y), (x_max + block_size, y_fin), (0, 0, 0), -1)
+       
 
 BaseOptions = mp.tasks.BaseOptions
 FaceLandMarker = mp.tasks.vision.FaceLandmarker
@@ -19,6 +44,7 @@ options = FaceLandMarkerOptions(
 
 with FaceLandMarker.create_from_options(options) as landmarker:
 
+    frame_count = 0
     cap = cv2.VideoCapture(0) #default camera
 
     #check if the video was opened successfully
@@ -40,6 +66,8 @@ with FaceLandMarker.create_from_options(options) as landmarker:
             print("End of video or error occurred.")
             break
 
+        frame_count += 1
+
         #Returns heigth, width, chanell (y, x, color [BGR])
         heigth, width, _ = frame.shape
         #Convert BGR (opencv) to RGB (mediapipe)
@@ -60,8 +88,10 @@ with FaceLandMarker.create_from_options(options) as landmarker:
               y_min = int(face[10].y * heigth)
               y_max = int(face[2].y * heigth)
 
+              block_size = max((x_max - x_min) // 10, 1)
+
               #create de rectangle
-              cv2.rectangle(frame, (x_min, y_min), (x_max, y_max), (0,0,0), -1)
+              draw_glitch_mask(frame, x_min, y_min, x_max, y_max, block_size, frame_count)
 
               #mask for the eyes
               eyes_mask = np.zeros((heigth, width), dtype=np.uint8) #returns a new matrix with one channel
